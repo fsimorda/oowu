@@ -1,3 +1,9 @@
+x-gpu-devices: &gpu-devices
+  - /dev/nvidiactl:/dev/nvidiactl
+  - /dev/nvidia0:/dev/nvidia0
+  - /dev/nvidia-uvm:/dev/nvidia-uvm
+  - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
+
 services:
   ollama:
     image: ollama/ollama:latest
@@ -5,23 +11,20 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:11434:11434"
+    devices: *gpu-devices
     volumes:
       - ollama:/root/.ollama
+      - /opt/nvidia/lib:/usr/local/nvidia/lib64:ro
+      - /opt/nvidia/bin/nvidia-smi:/usr/local/bin/nvidia-smi:ro
     environment:
-      OLLAMA_CONTEXT_LENGTH: "16384"
+      LD_LIBRARY_PATH: /usr/local/nvidia/lib64
+      OLLAMA_CONTEXT_LENGTH: "32768"
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0
-      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_KEEP_ALIVE: 3m          # shorter time for comfyui have memmory
       OLLAMA_MAX_LOADED_MODELS: "1"
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+      OLLAMA_NO_CLOUD: "1"           # local only - disable ollama.com cloud models
 
-  # One-shot: pulls the models (skips layers already downloaded), then exits.
   ollama-pull:
     image: ollama/ollama:latest
     depends_on:
@@ -34,9 +37,53 @@ services:
       - -c
       - |
         until ollama list >/dev/null 2>&1; do sleep 2; done
-        for m in gpt-oss:20b devstral:24b gemma3:12b; do
-          ollama pull "$m"
+        for m in gpt-oss:20b devstral-small-2:24b gemma4:12b embeddinggemma:300m; do
+          ollama pull "$$m"
         done
+
+  comfyui-pull:
+    image: curlimages/curl:latest
+    restart: "no"
+    user: "0:0"
+    volumes:
+      - ./comfyui/models:/models
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        get() {
+          d="/models/$$1"; f="$$d/$${2##*/}"
+          mkdir -p "$$d"
+          if [ ! -s "$$f" ]; then
+            curl -fL --retry 3 -C - -o "$$f.part" "$$2"
+            mv "$$f.part" "$$f"
+          fi
+        }
+        # FLUX.2 [klein] 4B - Black Forest Labs, Apache 2.0, image generation + editing
+        K=https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files
+        get diffusion_models $$K/diffusion_models/flux-2-klein-4b.safetensors
+        get text_encoders    $$K/text_encoders/qwen_3_4b_fp4_flux2.safetensors
+        get vae              $$K/vae/flux2-vae.safetensors
+
+  comfyui:
+    image: yanwk/comfyui-boot:cu128-slim
+    container_name: comfyui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8188:8188"
+    devices: *gpu-devices
+    volumes:
+      - ./comfyui/storage:/root
+      - ./comfyui/models:/root/ComfyUI/models
+      - ./comfyui/input:/root/ComfyUI/input
+      - ./comfyui/output:/root/ComfyUI/output
+      - ./comfyui/workflows:/root/ComfyUI/user/default/workflows
+      - /opt/nvidia/lib:/usr/local/nvidia/lib64:ro
+      - /opt/nvidia/bin/nvidia-smi:/usr/local/bin/nvidia-smi:ro
+    environment:
+      LD_LIBRARY_PATH: /usr/local/nvidia/lib64
+      CLI_ARGS: "--disable-xformers"
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
@@ -44,10 +91,27 @@ services:
     restart: unless-stopped
     depends_on:
       - ollama
+      - comfyui
     ports:
-      - "127.0.0.1:3000:8080"
+      - "127.0.0.1:3003:8080"
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_URL: https://ai.example.cz
+      CORS_ALLOW_ORIGIN: https://ai.example.cz
+      WEBUI_SESSION_COOKIE_SECURE: "true"
+      # Image backends are configured in Admin > Settings > Images & Videos
+      # (add a ComfyUI connection with URL http://comfyui:8188)
+      ENABLE_IMAGE_GENERATION: "true"
+      ENABLE_IMAGE_EDIT: "true"
+      # RAG embeddings via Ollama instead of downloading from Hugging Face
+      RAG_EMBEDDING_ENGINE: ollama
+      RAG_EMBEDDING_MODEL: embeddinggemma:300m
+      RAG_OLLAMA_BASE_URL: http://ollama:11434
+      # Privacy
+      ENABLE_COMMUNITY_SHARING: "false"
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
     volumes:
       - open-webui:/app/backend/data
 
