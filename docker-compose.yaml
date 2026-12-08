@@ -21,7 +21,7 @@ services:
       OLLAMA_CONTEXT_LENGTH: "32768"
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0
-      OLLAMA_KEEP_ALIVE: 3m          # shorter time for comfyui have memmory
+      OLLAMA_KEEP_ALIVE: 10m         # unload after 10 min idle so comfyui gets the VRAM back
       OLLAMA_MAX_LOADED_MODELS: "1"
       OLLAMA_NO_CLOUD: "1"           # local only - disable ollama.com cloud models
 
@@ -37,7 +37,7 @@ services:
       - -c
       - |
         until ollama list >/dev/null 2>&1; do sleep 2; done
-        for m in gpt-oss:20b devstral-small-2:24b gemma4:12b embeddinggemma:300m; do
+        for m in gpt-oss:20b devstral-small-2:24b gemma4:12b gemma4:26b-a4b-it-qat embeddinggemma:300m; do
           ollama pull "$$m"
         done
 
