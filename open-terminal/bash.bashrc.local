@@ -1,0 +1,7 @@
+export EDITOR=vim VISUAL=vim PAGER=less
+export HISTSIZE=50000 HISTFILESIZE=50000 HISTCONTROL=ignoreboth:erasedups
+shopt -s histappend checkwinsize globstar
+PROMPT_COMMAND="history -a${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+bind 'set show-all-if-ambiguous on' 'set completion-ignore-case on' 2>/dev/null
+command -v starship >/dev/null && eval "$(starship init bash)"
+
