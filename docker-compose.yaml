@@ -18,7 +18,7 @@ services:
       - /opt/nvidia/bin/nvidia-smi:/usr/local/bin/nvidia-smi:ro
     environment:
       LD_LIBRARY_PATH: /usr/local/nvidia/lib64
-      OLLAMA_CONTEXT_LENGTH: "32768"
+      OLLAMA_CONTEXT_LENGTH: "65536"
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0
       OLLAMA_KEEP_ALIVE: 10m         # unload after 10 min idle so comfyui gets the VRAM back
