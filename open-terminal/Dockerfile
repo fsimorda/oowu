@@ -54,7 +54,7 @@ RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent && \
     npm cache clean --force
 
 COPY bash.bashrc.local /etc/bash.bashrc.local
-# Pi walks up from its cwd (~/workspace) to /, so /AGENTS.md is always loaded,
+# Pi walks up from its cwd (/home/user) to /, so /AGENTS.md is always loaded,
 # even though /home/user is bind-mounted over the image. Open WebUI reads ~/AGENTS.md,
 # which OPEN_TERMINAL_SETUP_SCRIPT links to this file on every start.
 COPY AGENTS.md /AGENTS.md
@@ -72,10 +72,7 @@ RUN uv venv --python /usr/bin/python3 /opt/venv && \
     uv pip install --no-cache --python /opt/venv/bin/python 'open-terminal' && \
     rm -f /opt/venv/.lock
 
-# Open Terminal's file browser and start directory only work inside home,
-# so the workspace is ~/workspace and /workspace points to it
-RUN adduser -D -u 1000 -s /bin/bash user && \
-    ln -s /home/user/workspace /workspace
+RUN adduser -D -u 1000 -s /bin/bash user
 
 # root only for package installs, see sudoers
 COPY sudoers /etc/sudoers.d/apk
@@ -91,7 +88,6 @@ ENV PATH="/opt/venv/bin:$PATH" \
     TERM=xterm-256color \
     SHELL=/bin/bash \
     OPEN_TERMINAL_BROWSER_NO_SANDBOX=true \
-    OPEN_TERMINAL_START_DIR="~/workspace" \
     OPEN_TERMINAL_SETUP_SCRIPT="ln -sfn /AGENTS.md ~/AGENTS.md"
 
 EXPOSE 8000

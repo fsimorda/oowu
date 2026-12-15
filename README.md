@@ -32,7 +32,7 @@
 
 ## Open Terminal
 
-An Alpine container where the models and the Pi agent work: bash, git, python3 + uv, node, jq, ripgrep and more, plus an XFCE desktop and Chromium. The agents work in `~/workspace` (also reachable as `/workspace`); the file browser in Open WebUI shows the home folder `/home/user`. The agent's rules are in `open-terminal/AGENTS.md` (read by Pi and, through a `~/AGENTS.md` link made at every start, by Open WebUI's models), the shell setup in `open-terminal/bash.bashrc.local`. Rebuild after editing them: `docker compose up -d --build open-terminal`.
+An Alpine container where the models and the Pi agent work: bash, git, python3 + uv, node, jq, ripgrep and more, plus an XFCE desktop and Chromium. The agents work in the home folder `/home/user`, which is also what the file browser in Open WebUI shows. The agent's rules are in `open-terminal/AGENTS.md` (read by Pi and, through a `~/AGENTS.md` link made at every start, by Open WebUI's models), the shell setup in `open-terminal/bash.bashrc.local`. Rebuild after editing them: `docker compose up -d --build open-terminal`.
 
 - **Limits** (enforced by Docker): 2 CPUs, 4 GB RAM without swap (including `/dev/shm` and the `/tmp` RAM disk), 1024 processes + threads, 100 GB disk, no core dumps, rotated logs. Check with `docker stats open-terminal`.
 - **Root**: the agent may only run `sudo apk add --no-cache <package>...` (rule in `open-terminal/sudoers`), from the Alpine repositories. Anything else as root: `docker exec -u root open-terminal <command>`. Installed packages are lost when the container is recreated; add the ones you keep to the Dockerfile.
@@ -46,7 +46,7 @@ An Alpine container where the models and the Pi agent work: bash, git, python3 +
 
 ### Open Terminal disk
 
-`/home/user` (with the workspace) lives on its own 100 GB filesystem at `/srv/open-terminal`, so the agent cannot fill the host disk. Create it once as root (Alpine; the image file is sparse and grows as it fills):
+`/home/user` lives on its own 100 GB filesystem at `/srv/open-terminal`, so the agent cannot fill the host disk. Create it once as root (Alpine; the image file is sparse and grows as it fills):
 
 ```sh
 apk add e2fsprogs

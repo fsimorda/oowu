@@ -133,7 +133,7 @@ services:
     shm_size: "1gb"                # Chromium, counts toward mem_limit
     oom_score_adj: 500             # if the host runs out of RAM, kill this before ollama/comfyui
     ulimits:
-      core: 0                      # no core dumps filling /workspace
+      core: 0                      # no core dumps filling the home disk
     logging:
       driver: json-file
       options:
@@ -158,7 +158,7 @@ services:
     tmpfs:                         # RAM disks, count toward mem_limit
       - /tmp:size=1g,mode=1777,exec
       - /var/tmp:size=256m,mode=1777
-    # home (with the workspace in ~/workspace) on the 100 GB filesystem at /srv/open-terminal (see README)
+    # home on the 100 GB filesystem at /srv/open-terminal (see README)
     volumes:
       - type: bind
         source: /srv/open-terminal/home
