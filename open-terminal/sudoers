@@ -1,0 +1,6 @@
+# user may install packages from the configured repositories and nothing else as root:
+#   sudo apk add --no-cache <package> [<package> ...]
+# Any other command, apk del/upgrade, any option (--allow-untrusted, --repository, --root, ...)
+# and paths to .apk files are refused.
+user ALL=(root) NOPASSWD: /sbin/apk ^add --no-cache( [a-z0-9][a-z0-9._+-]*)+$
+

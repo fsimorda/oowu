@@ -6,9 +6,11 @@ RUN apk add --no-cache \
         ca-certificates \
         curl \
         fd \
+        file \
         git \
         gzip \
         helix \
+        jq \
         nodejs \
         npm \
         openssh \
@@ -52,27 +54,33 @@ RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent && \
     npm cache clean --force
 
 COPY bash.bashrc.local /etc/bash.bashrc.local
+# Pi walks up from its cwd (~/workspace) to /, so /AGENTS.md is always loaded,
+# even though /home/user is bind-mounted over the image. Open WebUI reads ~/AGENTS.md,
+# which OPEN_TERMINAL_SETUP_SCRIPT links to this file on every start.
+COPY AGENTS.md /AGENTS.md
+# COPY keeps the checkout's file mode; the agent must not be able to edit its own rules.
 # Alpine's bash reads /etc/bash/bashrc (not /etc/bash.bashrc), so source the local file from there.
 # /etc/profile resets PATH, so login shells get the venv back via profile.d.
-RUN echo '[ -r /etc/bash.bashrc.local ] && . /etc/bash.bashrc.local' >> /etc/bash/bashrc && \
+RUN chmod 0644 /AGENTS.md /etc/bash.bashrc.local && \
+    echo '[ -r /etc/bash.bashrc.local ] && . /etc/bash.bashrc.local' >> /etc/bash/bashrc && \
     echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/venv.sh
-# Pi walks up from its cwd (/workspace), so /AGENTS.md is always loaded,
-# even though /home/user is bind-mounted over the image.
-COPY AGENTS.md /AGENTS.md
 
 # open-terminal looks for the Debian name of the VNC server
 RUN ln -s /usr/bin/Xvnc /usr/local/bin/Xtigervnc
 
 RUN uv venv --python /usr/bin/python3 /opt/venv && \
-    uv pip install --no-cache --python /opt/venv/bin/python 'open-terminal'
+    uv pip install --no-cache --python /opt/venv/bin/python 'open-terminal' && \
+    rm -f /opt/venv/.lock
 
+# Open Terminal's file browser and start directory only work inside home,
+# so the workspace is ~/workspace and /workspace points to it
 RUN adduser -D -u 1000 -s /bin/bash user && \
-    mkdir -p /workspace && chown user:user /workspace
+    ln -s /home/user/workspace /workspace
 
-# root only for package installs: sudo is allowed for apk and nothing else
-RUN echo 'user ALL=(root) NOPASSWD: /sbin/apk' > /etc/sudoers.d/apk && \
-    chmod 0440 /etc/sudoers.d/apk && \
-    visudo -cf /etc/sudoers.d/apk
+# root only for package installs, see sudoers
+COPY sudoers /etc/sudoers.d/apk
+RUN chmod 0440 /etc/sudoers.d/apk && \
+    visudo -c
 
 USER user
 WORKDIR /home/user
@@ -82,10 +90,12 @@ ENV PATH="/opt/venv/bin:$PATH" \
     LC_ALL=C.UTF-8 \
     TERM=xterm-256color \
     SHELL=/bin/bash \
-    OPEN_TERMINAL_BROWSER_NO_SANDBOX=true
+    OPEN_TERMINAL_BROWSER_NO_SANDBOX=true \
+    OPEN_TERMINAL_START_DIR="~/workspace" \
+    OPEN_TERMINAL_SETUP_SCRIPT="ln -sfn /AGENTS.md ~/AGENTS.md"
 
 EXPOSE 8000
 
 ENTRYPOINT ["tini", "--"]
-CMD ["open-terminal", "run", "--host", "0.0.0.0", "--port", "8000", "--cwd", "/workspace"]
-
+# The server's working directory is what Open Terminal treats as home (file browser root)
+CMD ["open-terminal", "run", "--host", "0.0.0.0", "--port", "8000", "--cwd", "/home/user"]

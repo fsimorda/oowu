@@ -114,6 +114,9 @@ services:
       SCARF_NO_ANALYTICS: "true"
     volumes:
       - open-webui:/app/backend/data
+    networks:
+      - default
+      - terminal
 
   # Add in Open WebUI under Admin > Settings > Integrations > Open Terminal:
   # URL http://open-terminal:8000, Auth Bearer, API key = OPEN_TERMINAL_API_KEY
@@ -122,17 +125,52 @@ services:
     image: open-terminal-alpine:local
     container_name: open-terminal
     restart: unless-stopped
-    shm_size: "1gb"
+    # hard limits for the agent's sandbox
+    cpus: 2
+    mem_limit: 4g
+    memswap_limit: 4g              # same as mem_limit = no swap
+    pids_limit: 1024               # processes + threads, stops fork bombs
+    shm_size: "1gb"                # Chromium, counts toward mem_limit
+    oom_score_adj: 500             # if the host runs out of RAM, kill this before ollama/comfyui
+    ulimits:
+      core: 0                      # no core dumps filling /workspace
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # only what `sudo apk add` needs (no-new-privileges would disable sudo)
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - FSETID
+      - SETFCAP
+      - SETGID
+      - SETUID
+      - SYS_CHROOT
     ports:
       - "127.0.0.1:8282:8000"
     environment:
       OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:?set OPEN_TERMINAL_API_KEY in .env}
+    tmpfs:                         # RAM disks, count toward mem_limit
+      - /tmp:size=1g,mode=1777,exec
+      - /var/tmp:size=256m,mode=1777
+    # home (with the workspace in ~/workspace) on the 100 GB filesystem at /srv/open-terminal (see README)
     volumes:
-      - open-terminal-home:/home/user
-      - open-terminal-workspace:/workspace
+      - type: bind
+        source: /srv/open-terminal/home
+        target: /home/user
+        bind:
+          create_host_path: false
+    networks:
+      - terminal                   # Open WebUI only: ollama and comfyui are not reachable
 
 volumes:
   ollama:
   open-webui:
-  open-terminal-home:
-  open-terminal-workspace:
+
+networks:
+  terminal:
