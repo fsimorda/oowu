@@ -18,7 +18,9 @@ RUN apk add --no-cache \
         python3 \
         ripgrep \
         rsync \
+        ruff \
         screen \
+        shellcheck \
         sqlite \
         starship \
         sudo \
@@ -56,12 +58,18 @@ RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent && \
 COPY bash.bashrc.local /etc/bash.bashrc.local
 # Pi walks up from its cwd (/home/user) to /, so /AGENTS.md is always loaded,
 # even though /home/user is bind-mounted over the image. Open WebUI reads ~/AGENTS.md,
-# which OPEN_TERMINAL_SETUP_SCRIPT links to this file on every start.
+# which agent-setup (OPEN_TERMINAL_SETUP_SCRIPT) links to this file on every start.
 COPY AGENTS.md /AGENTS.md
+# Skills are listed by name and description only and loaded when a task needs them, by Pi and
+# by Open WebUI (through Open Terminal), from ~/.agents/skills, which agent-setup links here.
+COPY skills /opt/agent-skills
+COPY agent-setup.sh /usr/local/bin/agent-setup
 # COPY keeps the checkout's file mode; the agent must not be able to edit its own rules.
 # Alpine's bash reads /etc/bash/bashrc (not /etc/bash.bashrc), so source the local file from there.
 # /etc/profile resets PATH, so login shells get the venv back via profile.d.
 RUN chmod 0644 /AGENTS.md /etc/bash.bashrc.local && \
+    chmod -R u=rwX,go=rX /opt/agent-skills && \
+    chmod 0755 /usr/local/bin/agent-setup && \
     echo '[ -r /etc/bash.bashrc.local ] && . /etc/bash.bashrc.local' >> /etc/bash/bashrc && \
     echo 'export PATH="/opt/venv/bin:$PATH"' > /etc/profile.d/venv.sh
 
@@ -88,7 +96,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     TERM=xterm-256color \
     SHELL=/bin/bash \
     OPEN_TERMINAL_BROWSER_NO_SANDBOX=true \
-    OPEN_TERMINAL_SETUP_SCRIPT="ln -sfn /AGENTS.md ~/AGENTS.md"
+    OPEN_TERMINAL_SETUP_SCRIPT=/usr/local/bin/agent-setup
 
 EXPOSE 8000
 
