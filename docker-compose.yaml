@@ -85,7 +85,6 @@ services:
     environment:
       LD_LIBRARY_PATH: /usr/local/nvidia/lib64
       CLI_ARGS: "--disable-xformers"
-      AIOHTTP_CLIENT_TIMEOUT: "1800"
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
@@ -101,6 +100,8 @@ services:
       WEBUI_URL: https://ai.example.cz
       CORS_ALLOW_ORIGIN: https://ai.example.cz
       WEBUI_SESSION_COOKIE_SECURE: "true"
+      # longest any request to Ollama or ComfyUI may take, so a hung one ends (unset = never)
+      AIOHTTP_CLIENT_TIMEOUT: "1800"
       # Image backends are configured in Admin > Settings > Images & Videos
       # (add a ComfyUI connection with URL http://comfyui:8188)
       ENABLE_IMAGE_GENERATION: "true"
