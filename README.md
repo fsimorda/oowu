@@ -27,8 +27,25 @@
 - Change the URL in the `open-webui` environment (`WEBUI_URL`, `CORS_ALLOW_ORIGIN`). Cookies are HTTPS-only, so run it behind a reverse proxy. With nginx, pass the websocket headers (`Upgrade`, `Connection "upgrade"`, `proxy_http_version 1.1`) and set `proxy_buffering off`.
 - All ports are bound to `127.0.0.1`. I prefer to have things local with a secure reverse proxy in front of Open WebUI only. Ollama and ComfyUI have no authentication, never expose them.
 - Models: edit the list in `ollama-pull`, or `docker exec ollama ollama pull <model>`.
-- My setup has 16 GB VRAM, hence the q8_0 KV cache and one model at a time. The context is 64k for every model (`OLLAMA_CONTEXT_LENGTH=65536`), room for Open Terminal's tools and their output. With bigger models the cache no longer fits next to the weights and Ollama runs part of the model on the CPU, which makes long prompts very slow: check that `docker exec ollama ollama ps` shows `100% GPU`. If it doesn't, lower **num_ctx (Ollama)** for that model in Workspace > Models > edit > Advanced Params, in the model and not per chat (a per-chat value reloads the model for title requests, and switching it on pre-fills a tiny 2048). Ollama and ComfyUI share the GPU: if image generation fails, unload the chat model with `docker exec ollama ollama stop <model>` or shorten `OLLAMA_KEEP_ALIVE`.
+- My setup has 16 GB VRAM, hence the q8_0 KV cache and one model at a time. The context is 64k for every model (`OLLAMA_CONTEXT_LENGTH=65536`), room for Open Terminal's tools and their output. With bigger models the cache no longer fits next to the weights and Ollama runs part of the model on the CPU, which makes long prompts very slow. Check with `docker logs ollama 2>&1 | grep "layers to GPU"`: every load should say all layers, such as `offloaded 31/31 layers to GPU` (`ollama ps` still shows a few % CPU, the token table llama.cpp always keeps in RAM). If not, lower **num_ctx (Ollama)** for that model in Workspace > Models > edit > Advanced Params, in the model and not per chat (a per-chat value reloads the model for title requests, and switching it on pre-fills a tiny 2048). Ollama and ComfyUI share the GPU, see [Images](#images).
 - NVIDIA: no container toolkit. The compose file passes the `/dev/nvidia*` devices and mounts the driver from `/opt/nvidia`; the location of drivers differs by distribution. I use Alpine Linux on my server, where the driver had to be compiled from source because of musl. Check with `docker exec ollama nvidia-smi`.
+
+## Images
+
+FLUX.2 klein in ComfyUI needs about 10 GB of VRAM while it works, so it fails ("out of memory") next to a big chat model such as `gemma4:26b-a4b-it-qat`, which takes 13 GB with a 64k context. ComfyUI hands its VRAM back after each image (`--disable-smart-memory`), so the chat model loads fully again afterwards.
+
+For pictures, use an **Image** model with a small base model: Ollama keeps one model loaded, so picking it unloads the big one and leaves ComfyUI the room. Create it once in Workspace > Models > **+**:
+
+- Name `Image`, base model `qwen3.5:4b` (pulled by `ollama-pull`).
+- **Default Features**: Image Generation on, so the **Image** switch in the **+** menu is on in every chat with it. **Builtin Tools**: only Image Generation and Time & Calculation.
+- Advanced Params: **num_ctx (Ollama)** `8192`, Function Calling Default or Native.
+- System prompt:
+
+  ```
+  You create and edit images with the generate_image tool. For every request, call it once with a detailed prompt in English, even when the user writes in another language: the subject, the setting, the composition, the lighting and the style, in plain sentences. Put any text that must appear in the image in quotes. Pass a size such as 1536x1024 (landscape), 1024x1536 (portrait) or 1024x1024 when the user wants a format. Never write code to draw a picture. After the tool returns, answer in one short sentence in the user's language.
+  ```
+
+Editing uploaded images needs an edit workflow in the ComfyUI connection (Settings > Images & Videos > Edit Workflow) and **Image Edit** switched on. Chats with a big model can still ask for images: the agent's `images` skill tells it to send you to the Image model when ComfyUI runs out of VRAM, instead of drawing the picture with code.
 
 ## Open Terminal
 

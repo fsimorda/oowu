@@ -11,6 +11,7 @@ description: What is installed in this Alpine container, musl and BusyBox quirks
 
 ## Python
 - `python3` on PATH is Python 3.14 from the Open Terminal venv `/opt/venv`, without pip. Do not touch `/opt/venv`.
+- The system Python `/usr/bin/python3` has Python-Markdown (`py3-markdown`), used by the `pdf` skill.
 - Use a venv per project:
   `uv venv --python /usr/bin/python3 ~/<project>/.venv`, then `uv pip install --python ~/<project>/.venv/bin/python <pkg>...`
 - There is no compiler: packages without musllinux wheels fail to build. Say so instead of working around it (see the `packages` skill for `build-base`).

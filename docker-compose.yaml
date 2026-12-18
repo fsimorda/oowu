@@ -38,7 +38,7 @@ services:
       - -c
       - |
         until ollama list >/dev/null 2>&1; do sleep 2; done
-        for m in gpt-oss:20b devstral-small-2:24b gemma4:12b gemma4:26b-a4b-it-qat embeddinggemma:300m; do
+        for m in gpt-oss:20b devstral-small-2:24b gemma4:12b gemma4:26b-a4b-it-qat qwen3.5:4b embeddinggemma:300m; do
           ollama pull "$$m"
         done
 
@@ -84,7 +84,7 @@ services:
       - /opt/nvidia/bin/nvidia-smi:/usr/local/bin/nvidia-smi:ro
     environment:
       LD_LIBRARY_PATH: /usr/local/nvidia/lib64
-      CLI_ARGS: "--disable-xformers"
+      CLI_ARGS: "--disable-xformers --disable-smart-memory"   # give VRAM back to Ollama after each image
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:main

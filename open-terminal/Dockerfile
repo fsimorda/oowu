@@ -15,6 +15,7 @@ RUN apk add --no-cache \
         npm \
         openssh \
         openssl \
+        py3-markdown \
         python3 \
         ripgrep \
         rsync \
